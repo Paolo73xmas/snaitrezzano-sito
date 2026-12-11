@@ -15,6 +15,7 @@
   const css = document.createElement('style');
   css.textContent = `
   #login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:16px}
+  #login[hidden],#login [hidden]{display:none!important}
   #login form{width:min(380px,100%);display:grid;gap:12px}
   #login h1{margin-bottom:0}#login p{margin:0;color:var(--mute)}
   #login label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
@@ -65,7 +66,8 @@
     try {
       if (mode === 'in') {
         const { error } = await sb.auth.signInWithPassword({ email, password });
-        if (error) msg(error.message === 'Invalid login credentials' ? 'Email o password non corretti.' : error.message === 'Email not confirmed' ? 'Devi prima confermare l\'email: controlla la posta.' : error.message, true);
+        if (!error) { msg('Accesso in corso…'); await afterLogin(); }
+        else msg(error.message === 'Invalid login credentials' ? 'Email o password non corretti.' : error.message === 'Email not confirmed' ? 'Devi prima confermare l\'email: controlla la posta.' : error.message, true);
       } else if (mode === 'new') {
         const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
         if (error) msg(error.message.includes('already') ? 'Questa email ha già un account: usa "Password dimenticata".' : error.message, true);
@@ -147,9 +149,9 @@
     try { await loadAll(); } catch (e) { const s = document.getElementById('status'); if (s) s.textContent = 'Errore nel caricamento dei dati: ' + e.message; }
     readyResolve();
   }
+  // niente chiamate a Supabase dentro questo callback (blocca il lock di autenticazione): si rimanda con setTimeout
   sb.auth.onAuthStateChange((ev) => {
-    if (ev === 'PASSWORD_RECOVERY') { box.hidden = false; setMode('reset'); }
-    if (ev === 'SIGNED_IN' && mode === 'in' && !box.hidden) afterLogin();
+    if (ev === 'PASSWORD_RECOVERY') setTimeout(() => { box.hidden = false; setMode('reset'); }, 0);
   });
   afterLogin();
 
