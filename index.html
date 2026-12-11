@@ -11,6 +11,7 @@
 <style>
 /* Hallmark · checked: 2026-12-11 · genre: editorial (inferred) · shape: app screen
  * floor: 0 FAIL · fixed: 26a, 26b, 34, 39a, 48, 63, 24b, F3, F1, F23 · structural: 1 printed (mobile header)
+ * container: full width by owner request, tables fit without scrolling from 1280px
  * built: the project · redesign: polish · v2.0.0 */
 /* VOICE work: libro contabile di una sala SNAI, letto dal titolare e dal commercialista
    IDEA il bollettino mensile di una banca centrale: titolo-risultato, grafico grande, colonna di cifre a destra
@@ -26,8 +27,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-body)}
 h1,h2,.big{font-family:var(--font-display);font-weight:400;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;overflow-wrap:break-word}
 h1{font-size:clamp(28px,4vw,44px);margin:0 0 8px}
 h2{font-size:24px;margin:0 0 12px}
-.band{padding:20px max(4vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
+.band{padding:20px max(2vw,16px)}
+.wrap{margin:0 auto}
 header.band{border-bottom:1px solid var(--rule);padding-bottom:0}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
 .sub{color:var(--mute);margin:0}
@@ -75,15 +76,15 @@ svg text{font:13px var(--font-body);fill:var(--mute);paint-order:stroke;stroke:v
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:8px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
-th{font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal;min-width:72px}
+th{font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal;min-width:56px}
 th:first-child,td:first-child{padding-left:8px}
 th:first-child,td:first-child{text-align:left}
 td.t{text-align:left;white-space:normal}
 tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 tbody tr:hover{background:var(--panel)}
-td input{width:96px;font-size:15px;padding:4px 8px}
-td input.w{width:170px;text-align:left}
-td input.q{width:64px}
+td input{width:100%;min-width:76px;font-size:14px;padding:4px}
+td input.w{min-width:120px;text-align:left}
+td input.q{min-width:48px}
 .panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px}
 .drop{border:2px dashed var(--teal);border-radius:8px;padding:28px 20px;text-align:center;background:var(--panel)}
 .drop.over{background:color-mix(in srgb,var(--teal) 14%,var(--bg))}
@@ -99,6 +100,7 @@ td input.q{width:64px}
 #status{font-size:14px;color:var(--mute)}
 .hide{display:none!important}
 details summary{cursor:pointer;color:var(--teal)}
+@media(max-width:1400px){table{font-size:13px}td input{font-size:13px;min-width:68px}td input.w{min-width:108px}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:8px 4px}}
 </style>
 </head>
@@ -207,11 +209,11 @@ details summary{cursor:pointer;color:var(--teal)}
 </main>
 <footer class="band"><div class="wrap"><p id="status"></p></div></footer>
 
-<script src="pdf.min.js?v=202612110936"></script>
-<script src="parsers.js?v=202612110936"></script>
-<script src="calc.js?v=202612110936"></script>
-<script src="supabase.js?v=202612110936"></script>
-<script src="supa-db.js?v=202612110936"></script>
-<script src="app.js?v=202612110936"></script>
+<script src="pdf.min.js?v=202612110941"></script>
+<script src="parsers.js?v=202612110941"></script>
+<script src="calc.js?v=202612110941"></script>
+<script src="supabase.js?v=202612110941"></script>
+<script src="supa-db.js?v=202612110941"></script>
+<script src="app.js?v=202612110941"></script>
 </body>
 </html>
