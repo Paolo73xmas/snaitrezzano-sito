@@ -465,7 +465,7 @@ function render() {
   if (tab === 'costi') renderCosti(ms);
   if (tab === 'slot') renderSlot();
   if (tab === 'schede') renderSchede();
-  for (const b of document.querySelectorAll('.btn')) if (!S.canWrite && b.id !== 'copy-prev') b.disabled = true;
+  for (const b of document.querySelectorAll('.btn')) if (!S.canWrite && b.id !== 'copy-prev' && !b.closest('#t-vincite')) b.disabled = true;
 }
 render();
 boot();

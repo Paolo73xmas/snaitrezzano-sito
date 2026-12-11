@@ -5,7 +5,7 @@
   const URL = 'https://idklfzwgzvjmuqnqnqxh.supabase.co';
   const KEY = 'sb_publishable_GmbOdJrNocQrjHD97mqhfQ_Ce0WnK4a'; // chiave pubblica: i dati sono protetti dalle regole RLS
   const sb = window.supabase.createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true } });
-  const COLS = ['g12', 'g28', 'vlt', 'slot', 'invest', 'costi'];
+  const COLS = ['g12', 'g28', 'vlt', 'slot', 'invest', 'costi', 'vincite'];
   const cache = {}; COLS.forEach(c => cache[c] = {});
   const subs = {};
   let ruolo = null, ready, readyResolve;
@@ -162,6 +162,40 @@
       if (name === 'db') { await ready; return db; }
       if (name === 'user') { await ready; return { can: async p => p !== 'data.write' || ruolo === 'completo' }; }
       return null; // la lettura degli screenshot con l'AI esiste solo dentro Claude
+    }
+  };
+  // archivio privato delle foto dei biglietti e dei video (bucket contab-vincite, regole RLS come contab_docs)
+  const BUCKET = 'contab-vincite';
+  window.nutStorage = {
+    async upload(path, blob) {
+      await ready;
+      const { error } = await sb.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: blob.type || undefined, cacheControl: '60' });
+      if (error) throw fail(error);
+    },
+    async urls(paths, seconds = 3600) {
+      await ready;
+      if (!paths.length) return {};
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(paths, seconds);
+      if (error) throw fail(error);
+      const out = {}; for (const r of data) if (r.signedUrl) out[r.path] = r.signedUrl;
+      return out;
+    },
+    async link(path, filename) {
+      await ready;
+      const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 3600, filename ? { download: filename } : undefined);
+      if (error) throw fail(error);
+      return data.signedUrl;
+    },
+    async download(path) {
+      await ready;
+      const { data, error } = await sb.storage.from(BUCKET).download(path);
+      if (error) throw fail(error);
+      return data;
+    },
+    async remove(paths) {
+      await ready;
+      const { error } = await sb.storage.from(BUCKET).remove(paths);
+      if (error) throw fail(error);
     }
   };
 })();
