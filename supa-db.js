@@ -21,10 +21,12 @@
   #login label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
   #login input{min-height:44px}
   #login .row{display:flex;gap:16px;flex-wrap:wrap}
-  #login .lnk{background:none;border:0;color:var(--teal);font:inherit;font-size:14px;padding:6px 0;cursor:pointer;text-decoration:underline}
+  #login .lnk{background:none;border:0;color:var(--teal);font:inherit;font-size:14px;padding:8px 0;cursor:pointer;text-decoration:underline}
+  #login .lnk:hover{text-decoration-thickness:2px}
   #login .msg{min-height:1.5em;font-size:14px}#login .msg.err{color:var(--red)}
   #userbar{display:flex;gap:12px;align-items:center;font-size:14px;color:var(--mute)}
-  #userbar button{background:none;border:1px solid var(--rule);border-radius:4px;color:var(--ink);font:inherit;font-size:14px;padding:6px 12px;cursor:pointer;min-height:36px}`;
+  #userbar button{background:none;border:1px solid var(--rule);border-radius:4px;color:var(--ink);font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;min-height:36px}
+  #userbar button:hover{background:var(--panel)}#userbar button:active{background:var(--rule)}`;
   document.head.appendChild(css);
   const box = document.createElement('div');
   box.id = 'login'; box.hidden = true;
@@ -134,7 +136,7 @@
       (document.querySelector('header .top') || document.querySelector('header .wrap') || document.body).appendChild(bar);
       q('ub-out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
     }
-    q('ub-mail').textContent = email + (ruolo === 'lettura' ? ' · sola lettura' : '');
+    q('ub-mail').textContent = email + (ruolo === 'lettura' ? ' (sola lettura)' : '');
   }
   async function afterLogin() {
     const { data: { session } } = await sb.auth.getSession();

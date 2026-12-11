@@ -30,7 +30,7 @@ $('year').onchange = e => { S.year = +e.target.value; render(); };
 const COLS = ['g12', 'g28', 'vlt', 'slot', 'invest', 'costi'];
 async function boot() {
   try { db = await window.claude?.use?.('db'); } catch (e) { db = null; }
-  if (!db) { $('coverage').textContent = 'Database non disponibile in questa vista: apri la pagina da Claude dopo aver effettuato l\'accesso.'; return; }
+  if (!db) { $('coverage').innerHTML = '<li>Database non disponibile in questa vista: apri la pagina da Claude dopo aver effettuato l’accesso.</li>'; return; }
   try {
     const user = await window.claude.use('user');
     const w = user && user.can ? await user.can('data.write') : null;
@@ -100,7 +100,7 @@ function drawChart(id) {
     for (const s of cfg.bars) {
       const v = s.values[i] || 0; if (!v) continue;
       const a = v >= 0 ? p : q, b = a + v; v >= 0 ? p = b : q = b;
-      g += `<rect x="${x(i) - bw * 0.32}" width="${bw * 0.64}" y="${Math.min(y(a), y(b))}" height="${Math.abs(y(a) - y(b))}" fill="${s.color}"><title>${esc(cfg.cats[i] + ' · ' + s.name + ': ' + eur(v))}</title></rect>`;
+      g += `<rect x="${x(i) - bw * 0.32}" width="${bw * 0.64}" y="${Math.min(y(a), y(b))}" height="${Math.abs(y(a) - y(b))}" fill="${s.color}"><title>${esc(cfg.cats[i] + ', ' + s.name + ': ' + eur(v))}</title></rect>`;
     }
   }
   for (const s of cfg.lines) {
@@ -109,7 +109,7 @@ function drawChart(id) {
     s.values.forEach((v, i) => { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([x(i), y(v)]); });
     if (seg.length) segs.push(seg);
     for (const sg of segs) g += `<path d="${smooth(sg)}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.5}" ${s.dash ? 'stroke-dasharray="6 5"' : ''}/>`;
-    s.values.forEach((v, i) => { if (v != null) g += `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.color}"><title>${esc(cfg.cats[i] + ' · ' + s.name + ': ' + eur(v))}</title></circle>`; });
+    s.values.forEach((v, i) => { if (v != null) g += `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${s.color}"><title>${esc(cfg.cats[i] + ', ' + s.name + ': ' + eur(v))}</title></circle>`; });
   }
   el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.label || '')}">${g}</svg>`;
 }
@@ -164,7 +164,8 @@ function coverage() {
   const y = String(S.year);
   const inY = arr => arr.filter(r => (r.mese || (r.data || '').slice(0, 7)).startsWith(y));
   const g = lastDate(inY(S.g12), 'al'), v = lastDate(inY(S.vlt), 'al'), s = lastDate(inY(S.slot), 'data'), t = lastDate(inY(S.g28.filter(r => r.riepilogo)), 'al');
-  $('coverage').textContent = `Dati ${y}: sport e virtuali fino al ${dIt(g) || '–'} · VLT fino al ${dIt(v) || '–'} · bonus G28 fino al ${dIt(t) || '–'} · slot fino al ${dIt(s) || '–'}`;
+  const fino = d => d ? 'fino al ' + dIt(d) : 'nessun dato';
+  $('coverage').innerHTML = [`Dati ${y}: sport e virtuali ${fino(g)}`, `VLT ${fino(v)}`, `bonus G28 ${fino(t)}`, `slot ${fino(s)}`].map(x => `<li>${esc(x)}</li>`).join('');
 }
 
 /* ---------- mensile ---------- */
@@ -256,7 +257,7 @@ $('tab-slot').onclick = async e => {
 };
 $('slot-save').onclick = async () => {
   const o = readSlot(), err = P.checkSlot(o);
-  if (err.length) { $('slot-status').textContent = err.join(' · '); $('slot-status').className = 'note neg'; return; }
+  if (err.length) { $('slot-status').textContent = err.join('; '); $('slot-status').className = 'note neg'; return; }
   const ex = S.slot.find(r => r.id === o.data);
   if (ex && !confirm(`Esiste già un conteggio del ${dIt(o.data)}. Sostituirlo?`)) return;
   try { await db.collection('slot').doc(o.data).set(o); $('slot-status').textContent = `Conteggio del ${dIt(o.data)} salvato.`; $('slot-status').className = 'note'; for (const f of SF) $('s-' + f).value = ''; }
@@ -274,7 +275,7 @@ $('slot-img').onchange = async e => {
     const r = await sample.json('Questa immagine è lo screenshot di un conteggio di slot machine AWP (Romagna Giochi) di una sala giochi. Leggi i valori in euro così come sono scritti. Rispondi solo con un oggetto JSON: {"data":"AAAA-MM-GG o null se non visibile","n_slot":numero di apparecchi o null,"in":Totale In,"out":Totale Out,"esercente":quota esercente,"refill":ritiro refill/hopper (0 se assente),"acconto":acconto utilizzato (0 se assente),"prelevare":totale da prelevare}. Numeri con il punto come separatore decimale, senza simbolo €.', { images: [f] });
     for (const k of SF) if (r && r[k] != null && r[k] !== 'null') $('s-' + k).value = r[k];
     const err = P.checkSlot(readSlot());
-    st.textContent = err.length ? 'Letto. Controlla i campi: ' + err.join(' · ') : 'Letto e in quadratura. Controlla la data e premi Salva conteggio.';
+    st.textContent = err.length ? 'Letto. Controlla i campi: ' + err.join('; ') : 'Letto e in quadratura. Controlla la data e premi Salva conteggio.';
   } catch (er) {
     st.textContent = er.code === 'not_granted' ? 'Lettura automatica non autorizzata: inserisci i valori a mano.' : 'Lettura non riuscita: inserisci i valori a mano.';
     if (er.code === 'not_granted' || er.code === 'sampling_disabled') $('slot-ai').classList.add('hide');
@@ -335,9 +336,9 @@ async function handleFiles(files) {
 const TIPO = { g12: 'G12 settimanale', g28: 'G28 sport', vlt: 'Estratto VLT' };
 function keyAmount(r) {
   if (!r.rec) return '';
-  if (r.tipo === 'g12') return `Sett. ${r.rec.settimana} · saldo ${eur2(r.rec.saldo)}`;
+  if (r.tipo === 'g12') return `Sett. ${r.rec.settimana}, saldo ${eur2(r.rec.saldo)}`;
   if (r.tipo === 'g28') return r.rec.riepilogo ? `Bonus ${eur2(r.rec.differenza)}` : `NGR ${eur2(r.rec.ngr)}`;
-  if (r.tipo === 'vlt') return `Aggio ${eur2(r.rec.aggio)} · saldo ${eur2(r.rec.saldo)}`;
+  if (r.tipo === 'vlt') return `Aggio ${eur2(r.rec.aggio)}, saldo ${eur2(r.rec.saldo)}`;
   return '';
 }
 function renderPreview() {
