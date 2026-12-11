@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NUT-NUT Contabilità SNAI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: libro contabile di una sala SNAI, letto dal titolare e dal commercialista
+   IDEA il bollettino mensile di una banca centrale: titolo-risultato, grafico grande, colonna di cifre a destra
+   PICTURE ricavi mese per mese contro la linea rossa dei costi di gestione
+   COLOUR bianco, inchiostro #14161a, verde petrolio #0b5d63 per i ricavi, rosso #c0392b per i costi, grigio filetti
+   TYPE Libre Caslon Text per titoli e cifre grandi + Inter
+   LAYOUT laptop: titolo in alto, grafico 2/3 + colonna cifre 1/3; telefono: titolo, grafico, cifre, schede */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1416);--ink:light-dark(#14161a,#e8eceb);--mute:light-dark(#5b6168,#9aa5a6);--rule:light-dark(#d9dcdf,#2a3538);--panel:light-dark(#f4f6f6,#132024);--teal:light-dark(#0b5d63,#4fb3b9);--red:light-dark(#c0392b,#ff7a6b);--green:light-dark(#2e7d32,#7cc47f);--amber:light-dark(#b26a00,#f0b45a);--s1:light-dark(#0b5d63,#4fb3b9);--s2:light-dark(#5fa8ad,#2f7f85);--s3:light-dark(#9fc9cc,#1f5559);--s4:light-dark(#d6a84a,#a8812f);--s5:light-dark(#7d6aa8,#a493cf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;letter-spacing:-.02em;line-height:1.08}
+h1{font-size:clamp(28px,4vw,44px);margin:0 0 6px}
+h2{font-size:24px;margin:0 0 12px}
+.band{padding:20px max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{border-bottom:1px solid var(--rule);padding-bottom:0}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.sub{color:var(--mute);margin:0}
+nav{display:flex;gap:4px;flex-wrap:wrap;margin-top:16px}
+nav button{font:inherit;font-size:15px;background:none;border:0;border-bottom:3px solid transparent;color:var(--mute);padding:10px 12px;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--teal);font-weight:600}
+nav button:hover{color:var(--ink)}
+select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:6px 8px}
+input[type=number]{text-align:right}
+.btn{font:inherit;font-size:15px;border:1px solid var(--teal);background:var(--teal);color:var(--bg);border-radius:4px;padding:9px 16px;cursor:pointer;min-height:40px}
+.btn.alt{background:none;color:var(--teal)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.danger{border-color:var(--red);color:var(--red);background:none;padding:4px 10px;min-height:32px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.figs{border-left:1px solid var(--rule);padding-left:24px}
+@media(max-width:860px){.figs{border-left:0;padding-left:0;border-top:1px solid var(--rule);padding-top:16px}}
+.figs dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.figs dt{color:var(--mute);font-size:14px;padding:6px 0;border-bottom:1px solid var(--rule)}
+.figs dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding:6px 0;border-bottom:1px solid var(--rule)}
+.figs .big{font-size:clamp(30px,4vw,44px);margin:4px 0 2px}
+.neg{color:var(--red)}.pos{color:var(--green)}
+.fig{position:relative;min-height:340px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig.small{min-height:260px}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mute);margin:4px 0 6px}
+.legend i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:baseline;border-radius:2px}
+.legend i.ln{height:3px;vertical-align:middle}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;margin-top:28px}
+.chartbox h3{font-size:16px;margin:0;font-weight:600}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);vertical-align:bottom;white-space:normal;min-width:70px}
+th:first-child,td:first-child{text-align:left}
+td.t{text-align:left;white-space:normal}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+tbody tr:hover{background:var(--panel)}
+td input{width:96px;font-size:15px;padding:4px 6px}
+td input.w{width:170px;text-align:left}
+td input.q{width:64px}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:16px}
+.drop{border:2px dashed var(--teal);border-radius:8px;padding:28px 20px;text-align:center;background:var(--panel)}
+.drop.over{background:color-mix(in srgb,var(--teal) 14%,var(--bg))}
+.drop p{margin:6px 0}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;border:1px solid currentColor}
+.tag.ok{color:var(--green)}.tag.err{color:var(--red)}.tag.warn{color:var(--amber)}.tag.same{color:var(--mute)}
+.msgs{font-size:13px;color:var(--mute);white-space:normal;text-align:left}
+.msgs .e{color:var(--red)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:12px 0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 14px}
+.form label{display:flex;flex-direction:column;font-size:14px;color:var(--mute);gap:4px}
+.form input{width:100%}
+#status{font-size:14px;color:var(--mute)}
+.hide{display:none!important}
+details summary{cursor:pointer;color:var(--teal)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="title">NUT-NUT · Punto SNAI 25357</h1>
+      <p class="sub" id="coverage">Caricamento dei dati…</p>
+    </div>
+    <label class="sub">Anno <select id="year"></select></label>
+  </div>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-t="riep" aria-selected="true">Riepilogo</button>
+    <button role="tab" data-t="carica">Carica documenti</button>
+    <button role="tab" data-t="mensile">Mensile</button>
+    <button role="tab" data-t="costi">Costi e finanziamenti</button>
+    <button role="tab" data-t="slot">Slot AWP</button>
+    <button role="tab" data-t="schede">Schede salvate</button>
+  </nav>
+</div></header>
+
+<main>
+<section class="band" id="t-riep"><div class="wrap">
+  <div class="grid">
+    <div class="chartbox">
+      <h2 id="headline">Ricavi e costi di gestione per mese</h2>
+      <div class="legend" id="lg-main"></div>
+      <div class="fig" id="ch-main"></div>
+      <p class="note">Quando la linea dei ricavi sta sotto la linea rossa dei costi di gestione, il mese è in perdita. I mesi senza dati non sono disegnati.</p>
+    </div>
+    <aside class="figs">
+      <div class="sub">Risultato di gestione da inizio anno</div>
+      <div class="big" id="k-ris">–</div>
+      <div class="sub" id="k-ris2"></div>
+      <dl id="k-list" style="margin-top:16px"></dl>
+    </aside>
+  </div>
+  <div class="two">
+    <div class="chartbox"><h3>Ricavi mensili per fonte e costi di gestione</h3><div class="legend" id="lg-src"></div><div class="fig" id="ch-src"></div></div>
+    <div class="chartbox"><h3>Risultato cumulato da inizio anno</h3><div class="legend" id="lg-cum"></div><div class="fig" id="ch-cum"></div></div>
+    <div class="chartbox"><h3>Costi eccezionali</h3><div class="legend" id="lg-ecc"></div><div class="fig small" id="ch-ecc"></div><p class="note">Spese una tantum (rapina, furto, allagamento): non rientrano nei costi di gestione.</p></div>
+    <div class="chartbox"><h3>Investimenti strutturali cumulati</h3><div class="legend" id="lg-str"></div><div class="fig small" id="ch-str"></div><p class="note">Investimenti che restano alla sala, a partire da quelli fatti prima dell'apertura. Non sono costi di gestione.</p></div>
+  </div>
+</div></section>
+
+<section class="band hide" id="t-carica"><div class="wrap">
+  <h2>Carica le schede della settimana</h2>
+  <p class="sub" style="margin-bottom:14px">Schede CSMFG12 (settimanali), CSMFG28 (sport, 4 settimane) ed estratti conto VLT, in PDF. Puoi trascinarne molte insieme. Dei PDF si salvano solo i numeri: il file non viene conservato.</p>
+  <div class="drop" id="drop">
+    <p><strong>Trascina qui i PDF</strong> oppure</p>
+    <p><input type="file" id="files" accept="application/pdf,.pdf" multiple></p>
+  </div>
+  <p id="parse-status" class="note"></p>
+  <div class="scroll"><table id="preview" class="hide"><thead><tr><th>Salva</th><th>File</th><th>Tipo</th><th>Periodo</th><th>Importo chiave</th><th>Stato</th><th>Controlli</th></tr></thead><tbody></tbody></table></div>
+  <div class="row"><button class="btn hide" id="save-up">Salva le schede selezionate</button><span id="save-status" class="note"></span></div>
+</div></section>
+
+<section class="band hide" id="t-mensile"><div class="wrap">
+  <h2>Conto economico mese per mese</h2>
+  <div class="scroll"><table id="tab-mensile"></table></div>
+  <p class="note">Ricavi = aggio sport + aggio virtuali + aggio VLT + bonus NGR sport (G28, nel mese di fine periodo) + quota esercente slot. Costi di gestione = personale, affitto, condominio, energia, varie (per la quota del mese coperta dai dati) + Tecnologia SNAI.</p>
+</div></section>
+
+<section class="band hide" id="t-costi"><div class="wrap">
+  <h2>Costi e finanziamenti</h2>
+  <p class="sub">Modifica le celle e premi Salva. "Quota" è la parte del mese coperta dai dati (1 = mese intero, 0 = mese senza dati): moltiplica i costi di gestione.</p>
+  <div class="scroll" style="margin-top:12px"><table id="tab-costi"></table></div>
+  <div class="row"><button class="btn" id="save-costi">Salva le modifiche</button><button class="btn alt" id="copy-prev">Copia i costi di gestione del mese precedente nei mesi vuoti</button><span id="costi-status" class="note"></span></div>
+  <h2 style="margin-top:32px">Investimenti iniziali</h2>
+  <div class="scroll"><table id="tab-inv"></table></div>
+  <div class="form" style="margin-top:12px;max-width:760px">
+    <label>Descrizione<input id="inv-desc" type="text"></label>
+    <label>Importo €<input id="inv-imp" type="number" step="0.01"></label>
+    <label>Anno<input id="inv-anno" type="number" step="1"></label>
+    <label>&nbsp;<button class="btn" id="inv-add">Aggiungi</button></label>
+  </div>
+</div></section>
+
+<section class="band hide" id="t-slot"><div class="wrap">
+  <h2>Slot AWP · conteggi Romagna Giochi</h2>
+  <p class="sub">Due conteggi al mese (il 15 e a fine mese). Puoi farli leggere da uno screenshot e poi controllarli, oppure scriverli a mano.</p>
+  <div class="panel" style="margin-top:14px">
+    <div class="row" id="slot-ai"><label class="btn alt" style="display:inline-flex;align-items:center">Leggi da screenshot<input type="file" id="slot-img" accept="image/*" class="hide"></label><span id="slot-ai-status" class="note"></span></div>
+    <div class="form">
+      <label>Data conteggio<input id="s-data" type="date"></label>
+      <label>N. slot<input id="s-n_slot" type="number"></label>
+      <label>Totale In €<input id="s-in" type="number" step="0.01"></label>
+      <label>Totale Out €<input id="s-out" type="number" step="0.01"></label>
+      <label>Quota esercente €<input id="s-esercente" type="number" step="0.01"></label>
+      <label>Ritiro refill/hopper €<input id="s-refill" type="number" step="0.01"></label>
+      <label>Acconto utilizzato €<input id="s-acconto" type="number" step="0.01"></label>
+      <label>Totale da prelevare €<input id="s-prelevare" type="number" step="0.01"></label>
+    </div>
+    <div class="row"><button class="btn" id="slot-save">Salva conteggio</button><span id="slot-status" class="note"></span></div>
+  </div>
+  <div class="scroll" style="margin-top:20px"><table id="tab-slot"></table></div>
+</div></section>
+
+<section class="band hide" id="t-schede"><div class="wrap">
+  <h2>Schede salvate</h2>
+  <h3>G12 settimanali</h3><div class="scroll"><table id="tab-g12"></table></div>
+  <h3 style="margin-top:24px">G28 sport</h3><div class="scroll"><table id="tab-g28"></table></div>
+  <h3 style="margin-top:24px">Estratti VLT</h3><div class="scroll"><table id="tab-vlt"></table></div>
+</div></section>
+</main>
+<footer class="band"><div class="wrap"><p id="status"></p></div></footer>
+
+<script src="pdf.min.js"></script>
+<script src="parsers.js"></script>
+<script src="calc.js"></script>
+<script src="supabase.js"></script>
+<script src="supa-db.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
