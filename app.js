@@ -14,9 +14,20 @@ const dIt = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
 const MB = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 const today = () => { const d = new Date(); return d.getFullYear(); };
 
-const S = { g12: [], g28: [], vlt: [], slot: [], invest: [], costi: {}, costiVer: {}, year: today(), loaded: new Set(), canWrite: true };
+const S = { g12: [], g28: [], vlt: [], slot: [], invest: [], costi: {}, costiVer: {}, year: today(), loaded: new Set(), seen: new Set(), ready: false, canWrite: true };
 let db = null;
-const status = t => { $('status').textContent = t; };
+// messaggi generali: banner in alto, sempre visibile (non più nel piè di pagina)
+const status = t => { $('status-text').textContent = t; $('status').hidden = !t; };
+$('status-close').onclick = () => status('');
+// importi scritti all'italiana: "4.250" = 4250, "4.250,50" = 4250.5, "0,5" = 0.5
+function numIt(raw) {
+  let t = String(raw ?? '').replace(/[€\s]/g, '');
+  if (t === '') return null;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+const showIt = v => v == null || v === '' ? '' : String(v).replace('.', ',');
 
 /* ---------- schede ---------- */
 const tabs = [...document.querySelectorAll('#tabs button')];
@@ -30,7 +41,7 @@ $('year').onchange = e => { S.year = +e.target.value; render(); };
 const COLS = ['g12', 'g28', 'vlt', 'slot', 'invest', 'costi'];
 async function boot() {
   try { db = await window.claude?.use?.('db'); } catch (e) { db = null; }
-  if (!db) { $('coverage').innerHTML = '<li>Database non disponibile in questa vista: apri la pagina da Claude dopo aver effettuato l’accesso.</li>'; return; }
+  if (!db) { S.ready = true; render(); $('coverage').innerHTML = '<li>Database non disponibile: ricarica la pagina.</li>'; return; }
   try {
     const user = await window.claude.use('user');
     const w = user && user.can ? await user.can('data.write') : null;
@@ -43,8 +54,9 @@ async function boot() {
         S.costi = {}; S.costiVer = {};
         for (const d of snap.docs) S.costi[d.id] = d.data();
       } else S[c] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      S.seen.add(c); if (S.seen.size === COLS.length) S.ready = true;
       if (!snap.metadata.fromCache) S.loaded.add(c);
-      if (S.loaded.size === COLS.length) { clearTimeout(timer); status(''); }
+      if (S.loaded.size === COLS.length) { clearTimeout(timer); if ($('status-text').textContent.startsWith('I dati non arrivano')) status(''); }
       render();
     }, err => { clearTimeout(timer); status('Errore del database (' + err.code + '): ricarica la pagina più tardi.'); });
   }
@@ -60,13 +72,23 @@ function niceTicks(lo, hi, n = 5) {
   return t;
 }
 const kfmt = v => Math.abs(v) >= 1000 ? nf0.format(v / 1000) + 'k' : nf0.format(v);
+// interpolazione monotona (Fritsch-Carlson): la curva non supera mai i valori reali dei mesi
 function smooth(pts) {
-  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : '';
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  const n = pts.length;
+  if (n < 2) return n ? `M${pts[0][0]},${pts[0][1]}` : '';
+  const dx = [], sl = [], t = [];
+  for (let i = 0; i < n - 1; i++) { dx[i] = pts[i + 1][0] - pts[i][0]; sl[i] = (pts[i + 1][1] - pts[i][1]) / dx[i]; }
+  t[0] = sl[0]; t[n - 1] = sl[n - 2];
+  for (let i = 1; i < n - 1; i++) t[i] = sl[i - 1] * sl[i] <= 0 ? 0 : (sl[i - 1] + sl[i]) / 2;
+  for (let i = 0; i < n - 1; i++) {
+    if (sl[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / sl[i], b = t[i + 1] / sl[i], h = a * a + b * b;
+    if (h > 9) { const k = 3 / Math.sqrt(h); t[i] = k * a * sl[i]; t[i + 1] = k * b * sl[i]; }
+  }
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p1 = pts[i], p2 = pts[i + 1], h3 = dx[i] / 3;
+    d += ` C${(p1[0] + h3).toFixed(1)},${(p1[1] + t[i] * h3).toFixed(1)} ${(p2[0] - h3).toFixed(1)},${(p2[1] - t[i + 1] * h3).toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
   }
   return d;
 }
@@ -122,6 +144,20 @@ function years() {
   for (const k of Object.keys(S.costi)) ys.add(+k.slice(0, 4));
   return [...ys].sort();
 }
+// fonti attive nell'anno ma senza documenti in un mese con dati: il risultato di quel mese è incompleto
+const SRC = [['sport e virtuali', 'settimane', ['aggio_sport', 'aggio_virt']], ['VLT', 'periodi_vlt', ['aggio_vlt']], ['slot', 'conteggi_slot', ['slot']]];
+function missing(ms) {
+  const last = ms.reduce((a, m, i) => m.settimane + m.periodi_vlt + m.conteggi_slot > 0 ? i : a, -1);
+  for (const m of ms) m.miss = new Set();
+  const out = [];
+  for (const [nome, k, cols] of SRC) {
+    if (!ms.some(m => m[k] > 0)) continue;
+    const mesi = [];
+    ms.forEach((m, i) => { if (i <= last && m.quota > 0 && !m[k]) { cols.forEach(c => m.miss.add(c)); mesi.push(C.MESI[i].toLowerCase()); } });
+    if (mesi.length) out.push(`${nome} di ${mesi.length > 1 ? mesi.slice(0, -1).join(', ') + ' e ' + mesi[mesi.length - 1] : mesi[0]}`);
+  }
+  return out;
+}
 const lastDate = (arr, k) => arr.reduce((a, r) => (r[k] || '') > a ? r[k] : a, '');
 function renderRiep(ms, tot) {
   const vis = ms.map(m => m.quota > 0);
@@ -129,6 +165,9 @@ function renderRiep(ms, tot) {
   const ris = tot.risultato, dopo = tot.dopo;
   $('k-ris').textContent = eur(ris); $('k-ris').className = 'big ' + sgn(ris);
   $('k-ris2').textContent = `dopo eccezionali e finanziamenti: ${eur(dopo)}`;
+  const miss = missing(ms);
+  $('k-miss').textContent = miss.length ? `Risultato provvisorio: mancano i documenti ${miss.join('; ')}. Quei ricavi sono contati come zero.` : '';
+  $('k-miss').hidden = !miss.length;
   const mesi = tot.quota || 0;
   const att = mesi ? ms.filter(m => m.quota > 0).length : 0;
   const lossMonths = ms.filter(m => m.quota > 0 && m.risultato < 0).length;
@@ -172,51 +211,82 @@ function coverage() {
 function renderMensile(ms, tot) {
   const cols = [['Mese', m => m.nome || m.mese], ['Sett. G12', m => m.settimane, 'n'], ['Aggio sport', m => m.aggio_sport], ['Aggio virtuali', m => m.aggio_virt], ['Aggio VLT', m => m.aggio_vlt], ['Bonus NGR', m => m.bonus_ngr], ['Slot AWP', m => m.slot],
     ['Ricavi', m => m.ricavi], ['Quota', m => m.quota, 'q'], ['Costi gestione', m => m.gestione], ['Risultato gestione', m => m.risultato, 's'], ['Eccezionali', m => m.ecc], ['Finanz.', m => m.fin], ['Dopo ecc. e fin.', m => m.dopo, 's'], ['Cumulato', m => m.cum_dopo, 's'], ['Saldo G12', m => m.saldo_g12], ['Saldo VLT', m => m.saldo_vlt]];
-  const cell = (c, m) => { const v = c[1](m); if (c[2] === 'n' || typeof v !== 'number') return `<td>${esc(v ?? '')}</td>`; if (c[2] === 'q') return `<td>${esc(nf2.format(v))}</td>`; return `<td class="${c[2] === 's' ? sgn(v) : ''}">${esc(eur(v))}</td>`; };
+  missing(ms);
+  const KEY = { 'Aggio sport': 'aggio_sport', 'Aggio virtuali': 'aggio_virt', 'Aggio VLT': 'aggio_vlt', 'Slot AWP': 'slot' };
+  const cell = (c, m) => { const v = c[1](m); if (m.miss && m.miss.has(KEY[c[0]])) return `<td class="miss" title="Nessun documento caricato per questo mese: contato come zero">manca</td>`; if (c[2] === 'n' || typeof v !== 'number') return `<td>${esc(v ?? '')}</td>`; if (c[2] === 'q') return `<td>${esc(nf2.format(v))}</td>`; return `<td class="${c[2] === 's' ? sgn(v) : ''}">${esc(eur(v))}</td>`; };
   const t2 = Object.assign({}, tot, { nome: 'Totale', cum_dopo: ms[11].cum_dopo });
   $('tab-mensile').innerHTML = `<thead><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join('')}</tr></thead><tbody>${ms.map(m => `<tr>${cols.map(c => cell(c, m)).join('')}</tr>`).join('')}<tr class="tot">${cols.map(c => cell(c, t2)).join('')}</tr></tbody>`;
 }
 
 /* ---------- costi ---------- */
 const CF = [['personale', 'Personale'], ['affitto', 'Affitto'], ['condominio', 'Condominio'], ['energia', 'Energia'], ['varie', 'Varie'], ['quota', 'Quota'], ['ecc', 'Eccezionali'], ['ecc_desc', 'Descrizione eccezionali'], ['str', 'Strutturali'], ['str_desc', 'Descrizione investimento'], ['fin', 'Finanziamenti'], ['fin_desc', 'Descrizione finanziamento']];
-let costiDirty = false;
+// bozze non salvate: sopravvivono a cambio scheda, cambio anno e aggiornamenti dal database
+const draft = {};
+const drafts = () => Object.keys(draft).length;
+window.addEventListener('beforeunload', e => { if (drafts()) { e.preventDefault(); e.returnValue = ''; } });
+function costiMsg() { if (drafts()) { $('costi-status').textContent = `Modifiche non salvate in ${drafts()} ${drafts() === 1 ? 'mese' : 'mesi'}: premi Salva le modifiche.`; $('costi-status').className = 'note warn'; } }
 function renderCosti(ms) {
-  if (costiDirty && document.activeElement && $('tab-costi').contains(document.activeElement)) return;
+  if (document.activeElement && $('tab-costi').contains(document.activeElement)) return;
   const y = S.year;
   let h = `<thead><tr><th>Mese</th>${CF.map(f => `<th>${esc(f[1])}</th>`).join('')}<th>Gestione del mese</th></tr></thead><tbody>`;
   ms.forEach((m, i) => {
     const k = `${y}-${String(i + 1).padStart(2, '0')}`, c = S.costi[k] || {};
-    h += `<tr data-k="${k}"><td>${esc(C.MESI[i])}</td>${CF.map(([f]) => {
-      const isT = f.endsWith('_desc'), v = c[f] ?? '';
-      return `<td><input data-f="${f}" id="c-${k}-${f}" class="${isT ? 'w' : f === 'quota' ? 'q' : ''}" type="${isT ? 'text' : 'number'}" step="${f === 'quota' ? '0.01' : '1'}" value="${esc(v)}" ${f === 'quota' ? `placeholder="${m.quota}"` : ''}></td>`;
-    }).join('')}<td>${esc(eur(m.gestione))}</td></tr>`;
+    const dr = draft[k] || {};
+    h += `<tr data-k="${k}"><th scope="row">${esc(C.MESI[i])}</th>${CF.map(([f, lab]) => {
+      const isT = f.endsWith('_desc'), v = f in dr ? dr[f] : (isT ? (c[f] ?? '') : showIt(c[f]));
+      return `<td><input data-f="${f}" id="c-${k}-${f}" aria-label="${esc(lab)}, ${esc(C.MESI[i])}" class="${isT ? 'w' : f === 'quota' ? 'q' : ''}${f in dr ? ' edited' : ''}" type="text" ${isT ? '' : 'inputmode="decimal"'} value="${esc(v)}" ${f === 'quota' ? `placeholder="${showIt(m.quota)}"` : ''}></td>`;
+    }).join('')}<td class="gm">${esc(eur(m.gestione))}</td></tr>`;
   });
   $('tab-costi').innerHTML = h + '</tbody>';
-  costiDirty = false;
+  costiMsg();
   const inv = S.invest.slice().sort((a, b) => (a.anno || 0) - (b.anno || 0));
   $('tab-inv').innerHTML = `<thead><tr><th>Descrizione</th><th>Anno</th><th>Importo</th><th></th></tr></thead><tbody>${inv.map(r => `<tr><td class="t">${esc(r.desc)}</td><td>${esc(r.anno || '')}</td><td>${esc(eur(r.importo))}</td><td><button class="btn danger" data-del-inv="${esc(r.id)}">Elimina</button></td></tr>`).join('')}<tr class="tot"><td>Totale</td><td></td><td>${esc(eur(inv.reduce((s, r) => s + (+r.importo || 0), 0)))}</td><td></td></tr></tbody>`;
 }
-$('tab-costi').addEventListener('input', () => { costiDirty = true; $('costi-status').textContent = 'Modifiche non salvate'; });
+function setDraft(inp) {
+  const k = inp.closest('tr').dataset.k, f = inp.dataset.f, saved = S.costi[k] || {};
+  const same = f.endsWith('_desc') ? inp.value.trim() === (saved[f] ?? '') : numIt(inp.value) === (saved[f] == null || saved[f] === '' ? null : Number(saved[f]));
+  if (same) { if (draft[k]) { delete draft[k][f]; if (!Object.keys(draft[k]).length) delete draft[k]; } }
+  else (draft[k] = draft[k] || {})[f] = inp.value;
+  inp.classList.toggle('edited', !same);
+  const bad = !f.endsWith('_desc') && Number.isNaN(numIt(inp.value));
+  inp.setAttribute('aria-invalid', bad); inp.classList.toggle('bad', bad);
+}
+// ricalcola "Gestione del mese" della riga mentre si scrive
+function rowTotal(tr) {
+  const o = readCostiRow(tr), k = tr.dataset.k, i = +k.slice(5) - 1;
+  const ms = C.months(Object.assign(data(), { costi: Object.assign({}, S.costi, { [k]: o }) }), S.year);
+  tr.querySelector('.gm').textContent = eur(ms[i].gestione);
+}
+$('tab-costi').addEventListener('input', e => {
+  if (!e.target.dataset.f) return;
+  setDraft(e.target); rowTotal(e.target.closest('tr'));
+  if (drafts()) costiMsg(); else { $('costi-status').textContent = ''; $('costi-status').className = 'note'; }
+});
 function readCostiRow(tr) {
   const o = {};
   for (const inp of tr.querySelectorAll('input')) {
     const f = inp.dataset.f, v = inp.value.trim();
-    if (f.endsWith('_desc')) { if (v) o[f] = v; } else if (v !== '') o[f] = Number(v);
+    if (f.endsWith('_desc')) { if (v) o[f] = v; } else { const n = numIt(v); if (n != null && !Number.isNaN(n)) o[f] = n; }
   }
   return o;
 }
 $('save-costi').onclick = async () => {
   if (!db) return;
+  const bad = $('tab-costi').querySelector('input.bad');
+  if (bad) { $('costi-status').textContent = `Importo non valido in ${bad.getAttribute('aria-label')}: scrivi solo cifre, per esempio 4.250 o 4250,50.`; $('costi-status').className = 'note neg'; bad.focus(); return; }
   const btn = $('save-costi'); btn.disabled = true; let n = 0;
   try {
     for (const tr of $('tab-costi').querySelectorAll('tbody tr')) {
       const k = tr.dataset.k, o = readCostiRow(tr), old = S.costi[k] || {};
       if (JSON.stringify(o) === JSON.stringify(Object.fromEntries(Object.entries(old).filter(([, v]) => v !== '' && v != null)))) continue;
-      await db.collection('costi').doc(k).set(o); n++;
+      await db.collection('costi').doc(k).set(o); n++; delete draft[k];
     }
-    costiDirty = false;
-    $('costi-status').textContent = n ? `Salvati ${n} mesi.` : 'Nessuna modifica da salvare.';
-  } catch (e) { $('costi-status').textContent = 'Salvataggio non riuscito (' + (e.code || e) + ').'; }
+    for (const k of Object.keys(draft)) if (k.startsWith(S.year + '-')) delete draft[k];
+    $('costi-status').textContent = n ? (n === 1 ? 'Salvato 1 mese.' : `Salvati ${n} mesi.`) : 'Nessuna modifica da salvare.'; $('costi-status').className = 'note';
+    if (drafts()) costiMsg();
+    for (const i of $('tab-costi').querySelectorAll('input.edited')) i.classList.remove('edited');
+    for (const tr of $('tab-costi').querySelectorAll('tbody tr')) rowTotal(tr);
+  } catch (e) { $('costi-status').textContent = 'Salvataggio non riuscito (' + (e.code || e) + '): le modifiche restano qui, riprova.'; $('costi-status').className = 'note neg'; }
   btn.disabled = false;
 };
 $('copy-prev').onclick = () => {
@@ -225,24 +295,26 @@ $('copy-prev').onclick = () => {
   for (const tr of trs) {
     const o = readCostiRow(tr), has = ['personale', 'affitto', 'condominio', 'energia', 'varie'].some(f => o[f] != null);
     if (has) prev = o;
-    else if (prev) for (const f of ['personale', 'affitto', 'condominio', 'energia', 'varie']) { const inp = tr.querySelector(`input[data-f="${f}"]`); if (prev[f] != null) inp.value = prev[f]; }
+    else if (prev) { for (const f of ['personale', 'affitto', 'condominio', 'energia', 'varie']) { const inp = tr.querySelector(`input[data-f="${f}"]`); if (prev[f] != null) { inp.value = showIt(prev[f]); setDraft(inp); } } rowTotal(tr); }
   }
-  costiDirty = true; $('costi-status').textContent = 'Copiati nei mesi vuoti: controlla e premi Salva.';
+  costiMsg(); if (drafts()) $('costi-status').textContent = 'Copiati nei mesi vuoti: controlla e premi Salva le modifiche.';
 };
 $('inv-add').onclick = async () => {
-  const desc = $('inv-desc').value.trim(), imp = Number($('inv-imp').value), anno = Number($('inv-anno').value) || S.year;
-  if (!desc || !imp) { $('inv-desc').focus(); return; }
-  try { await db.collection('invest').add({ desc, importo: imp, anno }); $('inv-desc').value = ''; $('inv-imp').value = ''; } catch (e) { status('Salvataggio non riuscito (' + (e.code || e) + ').'); }
+  const desc = $('inv-desc').value.trim(), imp = numIt($('inv-imp').value), anno = Number($('inv-anno').value) || S.year, st = $('inv-status');
+  if (!desc) { st.textContent = 'Scrivi la descrizione.'; st.className = 'note neg'; $('inv-desc').focus(); return; }
+  if (!imp) { st.textContent = 'Importo non valido: scrivi solo cifre, per esempio 12.000 o 12000,50.'; st.className = 'note neg'; $('inv-imp').focus(); return; }
+  try { await db.collection('invest').add({ desc, importo: imp, anno }); $('inv-desc').value = ''; $('inv-imp').value = ''; st.textContent = 'Investimento aggiunto.'; st.className = 'note'; }
+  catch (e) { st.textContent = 'Salvataggio non riuscito (' + (e.code || e) + ').'; st.className = 'note neg'; }
 };
 $('tab-inv').onclick = async e => {
   const id = e.target.dataset.delInv; if (!id) return;
   const r = S.invest.find(x => x.id === id);
-  if (r && confirm(`Eliminare l'investimento "${r.desc}" (${eur(r.importo)})?`)) await db.collection('invest').doc(id).delete();
+  if (r && confirm(`Eliminare l'investimento "${r.desc}" (${eur(r.importo)})?`)) { try { await db.collection('invest').doc(id).delete(); } catch (er) { status('Eliminazione non riuscita (' + (er.code || er) + ').'); } }
 };
 
 /* ---------- slot ---------- */
 const SF = ['data', 'n_slot', 'in', 'out', 'esercente', 'refill', 'acconto', 'prelevare'];
-function readSlot() { const o = {}; for (const f of SF) { const v = $('s-' + f).value; if (v !== '') o[f] = f === 'data' ? v : Number(v); } return o; }
+function readSlot() { const o = {}; for (const f of SF) { const v = $('s-' + f).value.trim(); if (v !== '') o[f] = f === 'data' ? v : numIt(v); } return o; }
 function renderSlot() {
   const y = String(S.year), rows = S.slot.filter(r => (r.data || '').startsWith(y)).sort((a, b) => a.data < b.data ? -1 : 1);
   const tot = k => rows.reduce((s, r) => s + (+r[k] || 0), 0);
@@ -253,10 +325,12 @@ function renderSlot() {
 }
 $('tab-slot').onclick = async e => {
   const id = e.target.dataset.delSlot; if (!id) return;
-  if (confirm(`Eliminare il conteggio slot del ${dIt(id)}?`)) await db.collection('slot').doc(id).delete();
+  if (confirm(`Eliminare il conteggio slot del ${dIt(id)}?`)) { try { await db.collection('slot').doc(id).delete(); } catch (er) { status('Eliminazione non riuscita (' + (er.code || er) + ').'); } }
 };
 $('slot-save').onclick = async () => {
-  const o = readSlot(), err = P.checkSlot(o);
+  const o = readSlot(), nan = SF.filter(f => Number.isNaN(o[f]));
+  if (nan.length) { $('slot-status').textContent = 'Importo non valido: scrivi solo cifre, per esempio 1.250,40.'; $('slot-status').className = 'note neg'; $('s-' + nan[0]).focus(); return; }
+  const err = P.checkSlot(o);
   if (err.length) { $('slot-status').textContent = err.join('; '); $('slot-status').className = 'note neg'; return; }
   const ex = S.slot.find(r => r.id === o.data);
   if (ex && !confirm(`Esiste già un conteggio del ${dIt(o.data)}. Sostituirlo?`)) return;
@@ -349,27 +423,35 @@ function renderPreview() {
     const msgs = [...r.errors.map(e => `<div class="e">${esc(e)}</div>`), ...r.warnings.map(w => `<div>${esc(w)}</div>`),
       ...(r.diff || []).map(d => `<div>${esc(d.campo)}: ${esc(typeof d.prima === 'number' ? nf2.format(d.prima) : d.prima)} → ${esc(typeof d.dopo === 'number' ? nf2.format(d.dopo) : d.dopo)}</div>`)];
     if (!r.errors.length && r.rec) msgs.unshift(`<div>${r.tipo === 'g12' ? 'Somma delle voci = saldo gioco' : r.tipo === 'vlt' ? 'Somme per macchina = totali' : 'Totali coerenti'} ✓</div>`);
-    return `<tr><td><input type="checkbox" id="pv-${i}" data-i="${i}" ${can ? 'checked' : 'disabled'}></td><td class="t">${esc(r.file)}</td><td>${esc(TIPO[r.tipo] || '–')}</td><td>${r.rec ? esc(dIt(r.rec.dal) + ' – ' + dIt(r.rec.al)) : ''}</td><td>${esc(keyAmount(r))}</td><td><span class="tag ${L[r.stato][0]}">${esc(L[r.stato][1])}</span></td><td class="msgs">${msgs.join('')}</td></tr>`;
+    return `<tr><td><input type="checkbox" id="pv-${i}" data-i="${i}" aria-label="Salva ${esc(r.file)}" ${can ? 'checked' : 'disabled'}></td><td class="t">${esc(r.file)}</td><td>${esc(TIPO[r.tipo] || '–')}</td><td>${r.rec ? esc(dIt(r.rec.dal) + ' – ' + dIt(r.rec.al)) : ''}</td><td>${esc(keyAmount(r))}</td><td><span class="tag ${L[r.stato][0]}">${esc(L[r.stato][1])}</span></td><td class="msgs">${msgs.join('')}</td></tr>`;
   }).join('');
   $('save-up').classList.toggle('hide', !pending.some(r => r.stato === 'new' || r.stato === 'changed'));
 }
 $('save-up').onclick = async () => {
   const btn = $('save-up'); btn.disabled = true;
   const sel = [...$('preview').querySelectorAll('input[type=checkbox]:checked')].map(c => pending[+c.dataset.i]);
-  let ok = 0;
+  let ok = 0; const ko = [];
   for (const r of sel) {
     try {
       const d = P.toDoc(r.rec); d.caricato_il = new Date().toISOString();
       await db.collection(r.tipo).doc(r.rec.id).set(d); ok++; r.stato = 'same';
       $('save-status').textContent = `Salvate ${ok} di ${sel.length}…`;
-    } catch (e) { $('save-status').textContent = `Errore su ${r.file}: ${e.code || e}`; if (e.code === 'invalid_argument') { S.canWrite = false; break; } }
+    } catch (e) { ko.push(`${r.file} (${e.code || e})`); if (e.code === 'invalid_argument') { S.canWrite = false; break; } }
   }
-  if (ok === sel.length) $('save-status').textContent = `Salvate ${ok} schede. Riepilogo e grafici sono aggiornati.`;
+  $('save-status').textContent = ko.length ? `Salvate ${ok} di ${sel.length}. Non salvate: ${ko.join(', ')}.` : `Salvate ${ok} schede. Riepilogo e grafici sono aggiornati.`;
+  $('save-status').className = ko.length ? 'note neg' : 'note';
   renderPreview(); btn.disabled = false;
 };
 
 /* ---------- render ---------- */
 function render() {
+  if (!S.ready) {
+    $('coverage').innerHTML = '<li>Caricamento dei dati…</li>';
+    $('headline').textContent = 'Caricamento dei dati…'; $('k-ris').textContent = '…'; $('k-ris').className = 'big'; $('k-ris2').textContent = '';
+    document.querySelector('main').setAttribute('aria-busy', 'true');
+    return;
+  }
+  document.querySelector('main').removeAttribute('aria-busy');
   const ys = years();
   if (!ys.includes(S.year)) S.year = ys[ys.length - 1];
   const sel = $('year');

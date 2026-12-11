@@ -41,7 +41,9 @@ nav button:active{color:var(--ink);background:var(--panel)}
 :where(button,a,select,input,textarea,summary,label.btn,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 label.btn:focus-within{outline:2px solid var(--focus);outline-offset:2px}
 select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:8px}
-input[type=number]{text-align:right}
+input[type=number],input[inputmode=decimal]{text-align:right}
+input.edited{border-color:var(--amber)}
+input.bad,input.bad:focus-visible{border-color:var(--red);outline:2px solid var(--red);outline-offset:0}
 input[type=file]{font-size:15px;color:var(--mute);padding:8px;max-width:100%}
 input[type=file]::file-selector-button{font:inherit;font-size:15px;border:1px solid var(--teal);background:var(--teal);color:var(--bg);border-radius:4px;padding:8px 16px;margin-right:12px;cursor:pointer;min-height:40px}
 input[type=file]::file-selector-button:hover{background:var(--teal-press);border-color:var(--teal-press)}
@@ -73,6 +75,14 @@ svg text{font:13px var(--font-body);fill:var(--mute);paint-order:stroke;stroke:v
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px;margin-top:28px}
 .chartbox h3{font-size:16px;margin:0;font-weight:600}
 .note{font-size:14px;color:var(--mute);margin:8px 0 0}
+.note.neg{color:var(--red)}.note.warn{color:var(--amber)}
+.miss{color:var(--amber)}
+.alert{position:sticky;top:0;z-index:20;display:flex;gap:16px;align-items:center;justify-content:space-between;background:var(--panel);border-bottom:2px solid var(--red);color:var(--ink);padding:12px max(2vw,16px);margin:0}
+.alert[hidden]{display:none}
+.alert button{font:inherit;font-size:14px;background:none;border:1px solid var(--rule);border-radius:4px;color:var(--ink);padding:4px 12px;cursor:pointer;min-height:32px}
+.alert button:hover{background:var(--bg)}
+tbody th{font-weight:400;color:var(--ink);text-align:left;vertical-align:middle;white-space:nowrap}
+#k-miss{color:var(--amber);font-size:14px;margin:8px 0 0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:8px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
@@ -123,6 +133,7 @@ details summary{cursor:pointer;color:var(--teal)}
   </nav>
 </div></header>
 
+<div id="status" class="alert" role="alert" hidden><span id="status-text"></span><button type="button" id="status-close">Chiudi</button></div>
 <main>
 <section class="band" id="t-riep"><div class="wrap">
   <div class="grid">
@@ -136,6 +147,7 @@ details summary{cursor:pointer;color:var(--teal)}
       <div class="sub">Risultato di gestione da inizio anno</div>
       <div class="big" id="k-ris">…</div>
       <div class="sub" id="k-ris2"></div>
+      <p id="k-miss" hidden></p>
       <dl id="k-list" style="margin-top:16px"></dl>
     </aside>
   </div>
@@ -154,9 +166,9 @@ details summary{cursor:pointer;color:var(--teal)}
     <p><strong>Trascina qui i PDF</strong> oppure</p>
     <p><input type="file" id="files" accept="application/pdf,.pdf" multiple></p>
   </div>
-  <p id="parse-status" class="note"></p>
+  <p id="parse-status" class="note" role="status"></p>
   <div class="scroll"><table id="preview" class="hide"><thead><tr><th>Salva</th><th>File</th><th>Tipo</th><th>Periodo</th><th>Importo chiave</th><th>Stato</th><th>Controlli</th></tr></thead><tbody></tbody></table></div>
-  <div class="row"><button class="btn hide" id="save-up">Salva le schede scelte</button><span id="save-status" class="note"></span></div>
+  <div class="row"><button class="btn hide" id="save-up">Salva le schede scelte</button><span id="save-status" class="note" role="status"></span></div>
 </div></section>
 
 <section class="band hide" id="t-mensile"><div class="wrap">
@@ -169,14 +181,17 @@ details summary{cursor:pointer;color:var(--teal)}
   <h2>Costi e finanziamenti</h2>
   <p class="sub">Modifica le celle e premi Salva. “Quota” è la parte del mese coperta dai dati (1 = mese intero, 0 = mese senza dati): moltiplica i costi di gestione.</p>
   <div class="scroll" style="margin-top:12px"><table id="tab-costi"></table></div>
-  <div class="row"><button class="btn" id="save-costi">Salva le modifiche</button><button class="btn alt" id="copy-prev">Copia i costi del mese precedente nei mesi vuoti</button><span id="costi-status" class="note"></span></div>
+  <div class="row"><button class="btn" id="save-costi">Salva le modifiche</button><button class="btn alt" id="copy-prev">Copia i costi del mese precedente nei mesi vuoti</button><span id="costi-status" class="note" role="status"></span></div>
   <h2 style="margin-top:32px">Investimenti iniziali</h2>
   <div class="scroll"><table id="tab-inv"></table></div>
   <div class="form" style="margin-top:12px;max-width:760px">
     <label>Descrizione<input id="inv-desc" type="text"></label>
-    <label>Importo €<input id="inv-imp" type="number" step="0.01"></label>
+    <label>Importo €<input id="inv-imp" type="text" inputmode="decimal"></label>
     <label>Anno<input id="inv-anno" type="number" step="1"></label>
     <label>&nbsp;<button class="btn" id="inv-add">Aggiungi</button></label>
+  </div>
+  <p id="inv-status" class="note" role="status"></p>
+  <div hidden>
   </div>
 </div></section>
 
@@ -184,18 +199,18 @@ details summary{cursor:pointer;color:var(--teal)}
   <h2>Slot AWP: conteggi Romagna Giochi</h2>
   <p class="sub">Due conteggi al mese (il 15 e a fine mese). Puoi farli leggere da uno screenshot e poi controllarli, oppure scriverli a mano.</p>
   <div class="panel" style="margin-top:14px">
-    <div class="row" id="slot-ai"><label class="btn alt" style="display:inline-flex;align-items:center">Leggi da screenshot<input type="file" id="slot-img" accept="image/*" class="hide"></label><span id="slot-ai-status" class="note"></span></div>
+    <div class="row" id="slot-ai"><label class="btn alt" style="display:inline-flex;align-items:center">Leggi da screenshot<input type="file" id="slot-img" accept="image/*" class="hide"></label><span id="slot-ai-status" class="note" role="status"></span></div>
     <div class="form">
       <label>Data conteggio<input id="s-data" type="date"></label>
       <label>N. slot<input id="s-n_slot" type="number"></label>
-      <label>Totale In €<input id="s-in" type="number" step="0.01"></label>
-      <label>Totale Out €<input id="s-out" type="number" step="0.01"></label>
-      <label>Quota esercente €<input id="s-esercente" type="number" step="0.01"></label>
-      <label>Ritiro refill/hopper €<input id="s-refill" type="number" step="0.01"></label>
-      <label>Acconto utilizzato €<input id="s-acconto" type="number" step="0.01"></label>
-      <label>Totale da prelevare €<input id="s-prelevare" type="number" step="0.01"></label>
+      <label>Totale In €<input id="s-in" type="text" inputmode="decimal"></label>
+      <label>Totale Out €<input id="s-out" type="text" inputmode="decimal"></label>
+      <label>Quota esercente €<input id="s-esercente" type="text" inputmode="decimal"></label>
+      <label>Ritiro refill/hopper €<input id="s-refill" type="text" inputmode="decimal"></label>
+      <label>Acconto utilizzato €<input id="s-acconto" type="text" inputmode="decimal"></label>
+      <label>Totale da prelevare €<input id="s-prelevare" type="text" inputmode="decimal"></label>
     </div>
-    <div class="row"><button class="btn" id="slot-save">Salva conteggio</button><span id="slot-status" class="note"></span></div>
+    <div class="row"><button class="btn" id="slot-save">Salva conteggio</button><span id="slot-status" class="note" role="status"></span></div>
   </div>
   <div class="scroll" style="margin-top:20px"><table id="tab-slot"></table></div>
 </div></section>
@@ -207,13 +222,13 @@ details summary{cursor:pointer;color:var(--teal)}
   <h3 style="margin-top:24px">Estratti VLT</h3><div class="scroll"><table id="tab-vlt"></table></div>
 </div></section>
 </main>
-<footer class="band"><div class="wrap"><p id="status"></p></div></footer>
 
-<script src="pdf.min.js?v=202612110941"></script>
-<script src="parsers.js?v=202612110941"></script>
-<script src="calc.js?v=202612110941"></script>
-<script src="supabase.js?v=202612110941"></script>
-<script src="supa-db.js?v=202612110941"></script>
-<script src="app.js?v=202612110941"></script>
+
+<script src="pdf.min.js?v=202612111520"></script>
+<script src="parsers.js?v=202612111520"></script>
+<script src="calc.js?v=202612111520"></script>
+<script src="supabase.js?v=202612111520"></script>
+<script src="supa-db.js?v=202612111520"></script>
+<script src="app.js?v=202612111520"></script>
 </body>
 </html>
