@@ -58,7 +58,9 @@
       if ($('v-list').contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text') pendingRender = true;
       else renderRows();
       renderLast();
+      styleFromMeta();
     });
+    bindStyle();
   }
 
   /* ---------- miniature (link firmati validi un'ora) ---------- */
@@ -193,6 +195,7 @@
     else msg = `Circa ${per.toLocaleString('it-IT', { maximumFractionDigits: 1 })} s per biglietto.` + (d < rec ? ` Durata consigliata: ${rec} s.` : '');
     status('v-timing', msg, kind);
     $('v-make').disabled = busy || uploading || !n || n > lim || missing > 0;
+    schedulePreview(600);
   }
   $('v-all').onclick = async () => {
     const on = !list.some(t => t.scelto);
@@ -236,8 +239,8 @@
       if (!(await window.VltVideo.supported())) throw new Error('Questo browser non sa creare video MP4. Usa Chrome o Edge aggiornati, su computer.');
       status('v-status', 'Lettura delle foto…');
       const tickets = [];
-      for (const t of sel) tickets.push({ blob: await window.nutStorage.download(t.path), amount: '€ ' + money(t.importo), angle: t.angolo || 0 });
-      const blob = await window.VltVideo.render(tickets, d, (pct, text) => { $('v-progress').value = pct; status('v-status', text); });
+      for (const t of sel) tickets.push({ blob: await getBlob(t.path), amount: '€ ' + money(t.importo), angle: t.angolo || 0 });
+      const blob = await window.VltVideo.render(tickets, d, (pct, text) => { $('v-progress').value = pct; status('v-status', text); }, null, style, await stickerBlob());
       const when = new Date(), name = 'video-vincite-' + when.toISOString().slice(0, 10) + '.mp4';
       showVideo(URL.createObjectURL(blob), name);
       if (canWrite) {
@@ -252,6 +255,100 @@
     } catch (e) { status('v-status', e.message || 'Video non creato.', 'neg'); }
     finally { busy = false; $('v-progress').hidden = true; renderRows(); }
   };
+
+  /* ---------- pannello "Personalizza il video" con anteprima ---------- */
+  const PRESETS = {
+    ora: { rulli: 'normali', scintille: 'normali', portafortuna: true, effetto: 'pulsa', transizione: 'morbida', biglietto: 'normale', importo: 'normale', mascotte: 'nessuna', lati: 'sinistra', moto: 'saltella', titoli: 'misto' },
+    sobrio: { rulli: 'lenti', scintille: 'poche', portafortuna: false, effetto: 'fisso', transizione: 'morbida', biglietto: 'grande', importo: 'normale', mascotte: 'nessuna' },
+    acceso: { rulli: 'veloci', scintille: 'tante', portafortuna: true, effetto: 'pulsa', transizione: 'rapida', biglietto: 'normale', importo: 'grande', mascotte: 'moneta', lati: 'entrambi', moto: 'balla' }
+  };
+  let style = null, styleLoaded = false, stylePending = false, styleTimer = null, prevTimer = null, prevBusy = false, prevAgain = false;
+  const blobs = new Map();
+  const getBlob = async path => { if (!blobs.has(path)) blobs.set(path, window.nutStorage.download(path).catch(e => { blobs.delete(path); throw e; })); return blobs.get(path); };
+  const stickerBlob = async () => (style && style.mascotte === 'mia' && style.immagine) ? getBlob(style.immagine).catch(() => null) : null;
+  function defaults() { return JSON.parse(JSON.stringify({ tema: 'oro', titoli: 'misto', rulli: 'normali', scintille: 'normali', portafortuna: true, biglietto: 'normale', importo: 'normale', effetto: 'pulsa', transizione: 'morbida', mascotte: 'nessuna', lati: 'sinistra', moto: 'saltella', immagine: '', testi: { riga1: 'QUESTA', riga2: 'SETTIMANA', riga3: 'BIGLIETTI', riga4: 'VINCENTI', banda: 'BONUS', citta: 'TREZZANO SUL NAVIGLIO', sopra: 'VIDEOLOTTERY', pannello: 'VINCITA VIDEOLOTTERY' } })); }
+  function styleFromMeta() {
+    if (styleLoaded && (stylePending || $('v-style').contains(document.activeElement))) return;
+    const d = defaults(), m = (meta && meta.stile) || {};
+    style = { ...d, ...m, testi: { ...d.testi, ...(m.testi || {}) } };
+    styleLoaded = true; fillForm(); schedulePreview();
+  }
+  function fillForm() {
+    document.querySelectorAll('#v-style [data-k]').forEach(el => { if (el.type === 'checkbox') el.checked = !!style[el.dataset.k]; else el.value = style[el.dataset.k]; el.disabled = !canWrite; });
+    document.querySelectorAll('#v-style [data-t]').forEach(el => { el.value = style.testi[el.dataset.t]; el.disabled = !canWrite; });
+    document.querySelectorAll('#v-style [data-preset]').forEach(b => { b.disabled = !canWrite; });
+    const mine = style.mascotte === 'mia';
+    $('v-stk-l').hidden = !mine || !canWrite; $('v-stk').disabled = !canWrite;
+    document.querySelector('#v-style [data-k="lati"]').disabled = !canWrite || style.mascotte === 'nessuna';
+    document.querySelector('#v-style [data-k="moto"]').disabled = !canWrite || style.mascotte === 'nessuna';
+    if (mine && !style.immagine) status('v-prev-msg', 'Carica la tua immagine per vedere il personaggio.', 'warn');
+  }
+  function styleChanged() {
+    fillForm(); schedulePreview();
+    if (!canWrite) return;
+    clearTimeout(styleTimer); stylePending = true;
+    styleTimer = setTimeout(async () => {
+      try { await db.collection('vincite').doc('video').set({ ...(meta || {}), durata: duration(), stile: style }); }
+      catch (e) { status('v-prev-msg', 'Scelte non salvate: ' + e.message, 'neg'); }
+      finally { stylePending = false; }
+    }, 700);
+  }
+  function bindStyle() {
+    $('v-style').addEventListener('change', ev => {
+      const el = ev.target;
+      if (el.dataset.k) { style[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; styleChanged(); }
+      else if (el.dataset.t) { style.testi[el.dataset.t] = el.value.toUpperCase().replace(/\s+/g, ' ').trim(); el.value = style.testi[el.dataset.t]; styleChanged(); }
+      else if (el.name === 'v-mom') schedulePreview(0);
+    });
+    $('v-style').addEventListener('input', ev => { if (ev.target.dataset.t) { style.testi[ev.target.dataset.t] = ev.target.value.toUpperCase().replace(/\s+/g, ' ').trim(); schedulePreview(); } });
+    document.querySelectorAll('#v-style [data-preset]').forEach(b => b.addEventListener('click', () => { Object.assign(style, PRESETS[b.dataset.preset]); styleChanged(); status('v-prev-msg', 'Tono applicato: «' + b.textContent + '». Puoi ritoccare ogni voce.'); }));
+    $('v-stk').addEventListener('change', async ev => {
+      const f = ev.target.files[0]; ev.target.value = '';
+      if (!f) return;
+      if (!TYPES[f.type] || f.size > 5 * 1024 * 1024) { status('v-prev-msg', 'Usa un PNG, WebP o JPG fino a 5 MB.', 'neg'); return; }
+      try {
+        await createImageBitmap(f).then(b => b.close());
+        status('v-prev-msg', 'Caricamento dell’immagine…');
+        const path = `adesivi/${newId()}.${TYPES[f.type]}`, old = style.immagine;
+        await window.nutStorage.upload(path, f); blobs.set(path, Promise.resolve(f));
+        style.immagine = path; styleChanged();
+        if (old) window.nutStorage.remove([old]).catch(() => {});
+        status('v-prev-msg', 'Immagine caricata.');
+      } catch (e) { status('v-prev-msg', 'Immagine non caricata: ' + (e.message || 'file non leggibile'), 'neg'); }
+    });
+  }
+  // biglietto finto per l'anteprima quando l'archivio è vuoto
+  let sampleBlob = null;
+  async function sample() {
+    if (sampleBlob) return sampleBlob;
+    const c = document.createElement('canvas'); c.width = 800; c.height = 520; const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 520); x.fillStyle = '#222'; x.font = 'bold 44px sans-serif'; x.fillText('Foto del biglietto', 60, 120);
+    for (let i = 0; i < 46; i++) x.fillRect(80 + i * 14, 220, i % 3 ? 5 : 9, 160);
+    sampleBlob = await new Promise(r => c.toBlob(r, 'image/png')); return sampleBlob;
+  }
+  function schedulePreview(delay = 350) {
+    if (!style || !window.nutStorage) return;
+    clearTimeout(prevTimer); prevTimer = setTimeout(drawPreview, delay);
+  }
+  async function drawPreview() {
+    if (prevBusy) { prevAgain = true; return; }
+    prevBusy = true;
+    try {
+      await loadEngine();
+      const sel = chosen().slice(0, LIMITS[25]), d = Math.max(duration(), sel.length > LIMITS[duration()] ? 25 : 0);
+      const tickets = [];
+      for (const t of (sel.length ? sel : [null])) {
+        tickets.push(t ? { blob: await getBlob(t.path), key: t.path, angle: t.angolo || 0, amount: '€ ' + (okMoney(t.importo) ? money(t.importo) : '1.000,00') }
+                       : { blob: await sample(), key: 'esempio', angle: 0, amount: '€ 1.000,00' });
+      }
+      const which = (document.querySelector('input[name="v-mom"]:checked') || {}).value || 'apertura';
+      const frame = await window.VltVideo.still(tickets, d, window.VltVideo.moment(d, tickets.length, which), style, await stickerBlob());
+      $('v-prev').getContext('2d').drawImage(frame, 0, 0);
+      if (!sel.length) status('v-prev-msg', 'Anteprima con un biglietto di esempio.');
+      else if ($('v-prev-msg').textContent.startsWith('Anteprima con')) status('v-prev-msg', '');
+    } catch (e) { status('v-prev-msg', 'Anteprima non disponibile: ' + (e.message || e), 'neg'); }
+    finally { prevBusy = false; if (prevAgain) { prevAgain = false; schedulePreview(0); } }
+  }
 
   /* ---------- foto grande con ingrandimento ---------- */
   const dlg = $('v-viewer'), stage = $('v-stage'), cnv = $('v-canvas');

@@ -152,6 +152,26 @@ td input.q{min-width:48px}
 .vzoom output{min-width:56px;text-align:center;font-variant-numeric:tabular-nums}
 #v-stage{overflow:auto;background:var(--stage);display:grid;place-items:center}
 #v-canvas{display:block;margin:12px}
+.vstyle{margin-top:28px}
+.vstyle-head{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between}
+.vstyle-head h3{margin:0;font-size:18px}
+.vstyle-head .row{margin:0;gap:8px}
+.vstyle-grid{display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:28px;margin-top:12px;align-items:start}
+@media(max-width:760px){.vstyle-grid{grid-template-columns:minmax(0,1fr)}.vprev{order:-1;position:static}}
+.vstyle fieldset{border:0;border-top:1px solid var(--rule);margin:0 0 16px;padding:12px 0 0}
+.vstyle legend{font-weight:600;padding:0 8px 0 0}
+.vstyle .form label.chk{flex-direction:row;align-items:center;gap:8px;align-self:end;min-height:40px;color:var(--ink)}
+.vstyle .form label.chk input{width:18px;height:18px;margin:0;accent-color:var(--teal)}
+.vstyle .form input[type=text]{text-transform:uppercase}
+.vprev{position:sticky;top:64px}
+.vprev canvas{display:block;width:216px;height:648px;border-radius:4px;background:var(--stage)}
+.vmoments{display:flex;gap:4px;margin-bottom:8px}
+.vmoments label{flex:1}
+.vmoments input{position:absolute;opacity:0;pointer-events:none}
+.vmoments span{display:block;text-align:center;font-size:13px;padding:4px 0;border:1px solid var(--rule);border-radius:4px;cursor:pointer;background:var(--bg)}
+.vmoments label:hover span{background:var(--panel)}
+.vmoments input:checked+span{border-color:var(--teal);background:var(--teal);color:var(--bg);font-weight:600}
+.vmoments input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
 details summary{cursor:pointer;color:var(--teal)}
 @media(max-width:1400px){table{font-size:13px}td input{font-size:13px;min-width:68px}td input.w{min-width:108px}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:8px 4px}}
@@ -299,6 +319,49 @@ details summary{cursor:pointer;color:var(--teal)}
       <p id="v-last" class="note"></p>
     </div>
   </div>
+  <section class="panel vstyle" id="v-style" aria-labelledby="v-style-t">
+    <div class="vstyle-head">
+      <h3 id="v-style-t">Personalizza il video</h3>
+      <div class="row" role="group" aria-label="Tono già pronto"><span class="note" style="margin:0">Tono</span>
+        <button type="button" class="btn alt" data-preset="ora">Come ora</button><button type="button" class="btn alt" data-preset="sobrio">Più sobrio</button><button type="button" class="btn alt" data-preset="acceso">Più acceso</button></div>
+    </div>
+    <div class="vstyle-grid">
+      <div class="vstyle-form">
+        <fieldset><legend>Testi</legend><div class="form">
+          <label>Titolo, riga 1<input type="text" data-t="riga1" maxlength="16" autocomplete="off"></label><label>Titolo, riga 2<input type="text" data-t="riga2" maxlength="16" autocomplete="off"></label><label>Apertura, riga 1<input type="text" data-t="riga3" maxlength="16" autocomplete="off"></label><label>Apertura, riga 2<input type="text" data-t="riga4" maxlength="16" autocomplete="off"></label>
+          <label>Banda in basso<input type="text" data-t="banda" maxlength="16" autocomplete="off"></label><label>Città<input type="text" data-t="citta" maxlength="32" autocomplete="off"></label><label>Sopra l’apertura<input type="text" data-t="sopra" maxlength="16" autocomplete="off"></label><label>Sopra l’importo<input type="text" data-t="pannello" maxlength="32" autocomplete="off"></label>
+        </div><p class="note">Lascia un campo vuoto per togliere quella scritta. La fascia «18+ Gioca responsabilmente» resta sempre.</p></fieldset>
+        <fieldset><legend>Colori e sfondo</legend><div class="form">
+          <label>Colore<select data-k="tema"><option value="oro">Oro</option><option value="smeraldo">Smeraldo</option><option value="rubino">Rubino</option><option value="zaffiro">Zaffiro</option><option value="notte">Notte</option></select></label>
+          <label>Titoli<select data-k="titoli"><option value="misto">Argento e oro</option><option value="oro">Tutti oro</option><option value="argento">Tutti argento</option></select></label>
+          <label>Rulli della slot<select data-k="rulli"><option value="spenti">Fermi, nascosti</option><option value="lenti">Lenti</option><option value="normali">Normali</option><option value="veloci">Veloci</option></select></label>
+          <label>Scintille<select data-k="scintille"><option value="spente">Nessuna</option><option value="poche">Poche</option><option value="normali">Normali</option><option value="tante">Tante</option></select></label>
+          <label class="chk"><input type="checkbox" data-k="portafortuna"> Ferro e quadrifoglio in alto</label>
+        </div></fieldset>
+        <fieldset><legend>Biglietto e importo</legend><div class="form">
+          <label>Foto del biglietto<select data-k="biglietto"><option value="piccolo">Piccola</option><option value="normale">Normale</option><option value="grande">Grande</option></select></label>
+          <label>Cifra vinta<select data-k="importo"><option value="normale">Normale</option><option value="grande">Grande</option></select></label>
+          <label>Effetto sulla cifra<select data-k="effetto"><option value="pulsa">Entra e pulsa</option><option value="fisso">Ferma</option></select></label>
+          <label>Passaggio tra biglietti<select data-k="transizione"><option value="morbida">Morbido</option><option value="rapida">Rapido</option></select></label>
+        </div></fieldset>
+        <fieldset><legend>Personaggi animati</legend><div class="form">
+          <label>Personaggio<select data-k="mascotte"><option value="nessuna">Nessuno</option><option value="moneta">Moneta</option><option value="quadrifoglio">Quadrifoglio</option><option value="ferro">Ferro di cavallo</option><option value="stella">Stella</option><option value="mia">La tua immagine</option></select></label>
+          <label>Dove<select data-k="lati"><option value="sinistra">A sinistra</option><option value="entrambi">Ai due lati</option></select></label>
+          <label>Movimento<select data-k="moto"><option value="saltella">Saltella e saluta</option><option value="balla">Balla</option></select></label>
+          <label id="v-stk-l">La tua immagine<input type="file" id="v-stk" accept="image/png,image/webp,image/jpeg"></label>
+        </div><p class="note" id="v-stk-note">Personaggi originali disegnati per questo video. Per «La tua immagine» usa un PNG con sfondo trasparente di cui hai i diritti: i personaggi dei cartoni famosi sono protetti.</p></fieldset>
+      </div>
+      <div class="vprev">
+        <div class="vmoments" role="group" aria-label="Momento da mostrare">
+          <label><input type="radio" name="v-mom" value="apertura" checked><span>Apertura</span></label>
+          <label><input type="radio" name="v-mom" value="primo"><span>Biglietto</span></label>
+          <label><input type="radio" name="v-mom" value="ultimo"><span>Ultimo</span></label>
+        </div>
+        <canvas id="v-prev" width="640" height="1920" role="img" aria-label="Anteprima del video con le scelte attuali"></canvas>
+        <p id="v-prev-msg" class="note" role="status"></p>
+      </div>
+    </div>
+  </section>
 </div></section>
 <dialog id="v-viewer" aria-labelledby="v-vtitle">
   <div class="vhead"><h3 id="v-vtitle">Biglietto</h3><button type="button" class="btn alt" id="v-vclose">Chiudi</button></div>
@@ -308,12 +371,12 @@ details summary{cursor:pointer;color:var(--teal)}
 </main>
 
 
-<script src="pdf.min.js?v=202612112013"></script>
-<script src="parsers.js?v=202612112013"></script>
-<script src="calc.js?v=202612112013"></script>
-<script src="supabase.js?v=202612112013"></script>
-<script src="supa-db.js?v=202612112013"></script>
-<script src="app.js?v=202612112013"></script>
-<script src="vincite-ui.js?v=202612112013"></script>
+<script src="pdf.min.js?v=202612112024"></script>
+<script src="parsers.js?v=202612112024"></script>
+<script src="calc.js?v=202612112024"></script>
+<script src="supabase.js?v=202612112024"></script>
+<script src="supa-db.js?v=202612112024"></script>
+<script src="app.js?v=202612112024"></script>
+<script src="vincite-ui.js?v=202612112024"></script>
 </body>
 </html>
