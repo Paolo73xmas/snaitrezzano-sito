@@ -573,10 +573,12 @@ window.VltVideo = (() => {
   }
 
   /* ---------- codifica MP4 ---------- */
-  async function pickCodec() {
+  // formati di uscita: lo schermo del locale (344 x 1032) e quello originale del pacchetto (640 x 1920), entrambi 1:3
+  const FORMATS = { schermo: { w: 344, h: 1032, bitrate: 3_000_000 }, grande: { w: W, h: H, bitrate: 7_000_000 } };
+  async function pickCodec(fmt = FORMATS.schermo) {
     if (!window.VideoEncoder || !window.Mp4Muxer) return null;
     for (const codec of ['avc1.640029', 'avc1.4d0029', 'avc1.42e029', 'avc1.640032']) {
-      const cfg = { codec, width: W, height: H, bitrate: 7_000_000, framerate: FPS, avc: { format: 'avc' } };
+      const cfg = { codec, width: fmt.w, height: fmt.h, bitrate: fmt.bitrate, framerate: FPS, avc: { format: 'avc' } };
       try { if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) { /* prova il successivo */ }
     }
     return null;
@@ -585,7 +587,8 @@ window.VltVideo = (() => {
   // tickets: [{ blob, amount: '€ 1.200,30', angle }]
   async function render(tickets, duration, onProgress = () => {}, signal, opts, stickerBlob) {
     if (!DURATIONS.includes(duration) || tickets.length < 1 || tickets.length > maxTickets(duration)) throw new Error('Controlla la durata e il numero di biglietti.');
-    const cfg = await pickCodec();
+    const fmt = FORMATS[(opts || {}).formato] || FORMATS.schermo;
+    const cfg = await pickCodec(fmt);
     if (!cfg) throw new Error('Questo browser non sa creare video MP4: usa Chrome o Edge aggiornati.');
     await loadAssets();
     onProgress(0, 'Preparazione delle foto…');
@@ -593,16 +596,19 @@ window.VltVideo = (() => {
     for (const t of tickets) scans.push(await prepareScan(t.blob, t.angle || 0));
     const r = new Renderer(scans, tickets.map(t => t.amount), duration, opts, await prepareSticker(stickerBlob));
     const target = new Mp4Muxer.ArrayBufferTarget();
-    const muxer = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, fastStart: 'in-memory' });
+    const muxer = new Mp4Muxer.Muxer({ target, video: { codec: 'avc', width: fmt.w, height: fmt.h, frameRate: FPS }, fastStart: 'in-memory' });
     let failure = null;
     const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failure = e; } });
     enc.configure(cfg);
-    const opening = mk(W, H); c2d(opening).drawImage(r.frame(0), 0, 0);
+    // ogni fotogramma si disegna a 640 x 1920 e si riduce al formato scelto con l'interpolazione migliore
+    const small = mk(fmt.w, fmt.h), sc = c2d(small); sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high';
+    const fit = frame => { if (fmt.w === W) return frame; sc.drawImage(frame, 0, 0, fmt.w, fmt.h); return small; };
+    const opening = mk(fmt.w, fmt.h); c2d(opening).drawImage(fit(r.frame(0)), 0, 0);
     const us = 1e6 / FPS;
     for (let i = 0; i < r.totalFrames; i++) {
       if (signal && signal.aborted) { enc.close(); throw new Error('Generazione annullata.'); }
       if (failure) throw failure;
-      const still = (i === 0 || i === r.totalFrames - 1) ? opening : r.frame(i);
+      const still = (i === 0 || i === r.totalFrames - 1) ? opening : fit(r.frame(i));
       const vf = new VideoFrame(still, { timestamp: Math.round(i * us), duration: Math.round(us) });
       enc.encode(vf, { keyFrame: i % 60 === 0 }); vf.close();
       while (enc.encodeQueueSize > 4) await new Promise(res => setTimeout(res, 2));
@@ -614,7 +620,6 @@ window.VltVideo = (() => {
     onProgress(100, 'Video pronto.');
     return new Blob([target.buffer], { type: 'video/mp4' });
   }
-  // un solo fotogramma, per le prove
   // un solo fotogramma, per l'anteprima del pannello e per le prove; le foto preparate restano in memoria
   const scanCache = new Map();
   async function still(tickets, duration, idx, opts, stickerBlob) {
@@ -634,5 +639,5 @@ window.VltVideo = (() => {
     const slot = ticketTime(duration, n), at = which === 'apertura' ? .9 : INTRO + (which === 'ultimo' ? n - 1 : 0) * slot + Math.min(slot * .75, 1.6);
     return Math.round(at / duration * (duration * FPS - 1));
   }
-  return { W, H, FPS, DURATIONS, DEFAULTS, THEMES, maxTickets, ticketTime, render, still, moment, supported, options };
+  return { W, H, FPS, FORMATS, DURATIONS, DEFAULTS, THEMES, maxTickets, ticketTime, render, still, moment, supported, options };
 })();

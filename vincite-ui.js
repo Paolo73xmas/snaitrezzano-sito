@@ -185,7 +185,7 @@
     $('v-all').disabled = !canWrite || busy || uploading || !list.length;
     $('v-add').disabled = !canWrite || uploading || busy;
     $('v-add-l').classList.toggle('hide', !canWrite);
-    document.querySelectorAll('#v-dur input').forEach(r => { r.disabled = busy; });
+    document.querySelectorAll('#v-dur input, #v-fmt input').forEach(r => { r.disabled = busy; });
     const per = (d - 3.12) / Math.max(1, n);
     const rec = [15, 20, 25].find(x => (x - 3.12) / Math.max(1, n) >= 2.4) || 25;
     let msg, kind = '';
@@ -221,7 +221,7 @@
   function renderLast() {
     const p = $('v-last'); p.replaceChildren();
     if (!meta || !meta.creato || !meta.path) return;
-    p.append(`Ultimo video salvato: ${stamp(new Date(meta.creato))}, ${meta.biglietti} ${meta.biglietti === 1 ? 'biglietto' : 'biglietti'}, ${meta.durataVideo || meta.durata} s. `);
+    p.append(`Ultimo video salvato: ${stamp(new Date(meta.creato))}, ${meta.biglietti} ${meta.biglietti === 1 ? 'biglietto' : 'biglietti'}, ${meta.durataVideo || meta.durata} s, ${meta.formatoVideo || '640 × 1920'}. `);
     const b = document.createElement('button'); b.type = 'button'; b.className = 'btn alt'; b.textContent = 'Apri'; b.style.marginLeft = '8px';
     b.onclick = async () => {
       try { const name = 'video-vincite-' + meta.creato.slice(0, 10) + '.mp4'; showVideo(await window.nutStorage.link(meta.path, name), name); }
@@ -247,7 +247,7 @@
         status('v-status', 'Video pronto. Salvataggio nell\'archivio…');
         try {
           await window.nutStorage.upload(VIDEO_PATH, blob);
-          const m = { ...(meta || {}), durata: d, durataVideo: d, path: VIDEO_PATH, creato: when.toISOString(), biglietti: sel.length };
+          const m = { ...(meta || {}), durata: d, durataVideo: d, formatoVideo: (style && style.formato === 'grande') ? '640 × 1920' : '344 × 1032', path: VIDEO_PATH, creato: when.toISOString(), biglietti: sel.length };
           await db.collection('vincite').doc('video').set(m);
           status('v-status', 'Video pronto e salvato. Scaricalo e mettilo in loop sullo schermo.');
         } catch (e) { status('v-status', 'Video pronto, ma non salvato nell\'archivio: ' + e.message + '. Puoi comunque scaricarlo.', 'warn'); }
@@ -266,7 +266,7 @@
   const blobs = new Map();
   const getBlob = async path => { if (!blobs.has(path)) blobs.set(path, window.nutStorage.download(path).catch(e => { blobs.delete(path); throw e; })); return blobs.get(path); };
   const stickerBlob = async () => (style && style.mascotte === 'mia' && style.immagine) ? getBlob(style.immagine).catch(() => null) : null;
-  function defaults() { return JSON.parse(JSON.stringify({ tema: 'oro', titoli: 'misto', rulli: 'normali', scintille: 'normali', portafortuna: true, biglietto: 'normale', importo: 'normale', effetto: 'pulsa', transizione: 'morbida', mascotte: 'nessuna', lati: 'sinistra', moto: 'saltella', immagine: '', testi: { riga1: 'QUESTA', riga2: 'SETTIMANA', riga3: 'BIGLIETTI', riga4: 'VINCENTI', banda: 'BONUS', citta: 'TREZZANO SUL NAVIGLIO', sopra: 'VIDEOLOTTERY', pannello: 'VINCITA VIDEOLOTTERY' } })); }
+  function defaults() { return JSON.parse(JSON.stringify({ formato: 'schermo', tema: 'oro', titoli: 'misto', rulli: 'normali', scintille: 'normali', portafortuna: true, biglietto: 'normale', importo: 'normale', effetto: 'pulsa', transizione: 'morbida', mascotte: 'nessuna', lati: 'sinistra', moto: 'saltella', immagine: '', testi: { riga1: 'QUESTA', riga2: 'SETTIMANA', riga3: 'BIGLIETTI', riga4: 'VINCENTI', banda: 'BONUS', citta: 'TREZZANO SUL NAVIGLIO', sopra: 'VIDEOLOTTERY', pannello: 'VINCITA VIDEOLOTTERY' } })); }
   function styleFromMeta() {
     if (styleLoaded && (stylePending || $('v-style').contains(document.activeElement))) return;
     const d = defaults(), m = (meta && meta.stile) || {};
@@ -277,6 +277,7 @@
     document.querySelectorAll('#v-style [data-k]').forEach(el => { if (el.type === 'checkbox') el.checked = !!style[el.dataset.k]; else el.value = style[el.dataset.k]; el.disabled = !canWrite; });
     document.querySelectorAll('#v-style [data-t]').forEach(el => { el.value = style.testi[el.dataset.t]; el.disabled = !canWrite; });
     document.querySelectorAll('#v-style [data-preset]').forEach(b => { b.disabled = !canWrite; });
+    document.querySelectorAll('input[name="v-fmt"]').forEach(r => { r.checked = r.value === style.formato; });
     const mine = style.mascotte === 'mia';
     $('v-stk-l').hidden = !mine || !canWrite; $('v-stk').disabled = !canWrite;
     document.querySelector('#v-style [data-k="lati"]').disabled = !canWrite || style.mascotte === 'nessuna';
@@ -294,6 +295,7 @@
     }, 700);
   }
   function bindStyle() {
+    $('v-fmt').addEventListener('change', ev => { style.formato = ev.target.value; styleChanged(); });
     $('v-style').addEventListener('change', ev => {
       const el = ev.target;
       if (el.dataset.k) { style[el.dataset.k] = el.type === 'checkbox' ? el.checked : el.value; styleChanged(); }

@@ -287,7 +287,7 @@ details summary{cursor:pointer;color:var(--teal)}
 </div></section>
 <section class="band hide" id="t-vincite"><div class="wrap">
   <h2>Video vincite</h2>
-  <p class="sub">Carica le foto dei biglietti vincenti VLT, scrivi gli importi e crea il video verticale per lo schermo del locale (640 × 1920, in loop).</p>
+  <p class="sub">Carica le foto dei biglietti vincenti VLT, scrivi gli importi e crea il video verticale per lo schermo del locale (344 × 1032, in loop).</p>
   <p id="v-off" class="note warn" hidden></p>
   <div class="vgrid" id="v-main">
     <div class="panel">
@@ -308,6 +308,11 @@ details summary{cursor:pointer;color:var(--teal)}
         <label><input type="radio" name="v-dur" value="20"><span>20 s</span></label>
         <label><input type="radio" name="v-dur" value="25"><span>25 s</span></label>
       </div></fieldset>
+      <fieldset class="vdur" id="v-fmt"><legend>Formato</legend><div>
+        <label><input type="radio" name="v-fmt" value="schermo"><span>344 × 1032</span></label>
+        <label><input type="radio" name="v-fmt" value="grande"><span>640 × 1920</span></label>
+      </div></fieldset>
+      <p class="note" style="margin-top:0">344 × 1032 è lo schermo del locale.</p>
       <p id="v-timing" class="note" aria-live="polite"></p>
       <div class="row"><button type="button" class="btn" id="v-make">Crea video</button></div>
       <progress id="v-progress" max="100" value="0" hidden aria-label="Avanzamento del video"></progress>
@@ -371,12 +376,12 @@ details summary{cursor:pointer;color:var(--teal)}
 </main>
 
 
-<script src="pdf.min.js?v=202612112024"></script>
-<script src="parsers.js?v=202612112024"></script>
-<script src="calc.js?v=202612112024"></script>
-<script src="supabase.js?v=202612112024"></script>
-<script src="supa-db.js?v=202612112024"></script>
-<script src="app.js?v=202612112024"></script>
-<script src="vincite-ui.js?v=202612112024"></script>
+<script src="pdf.min.js?v=202612121215"></script>
+<script src="parsers.js?v=202612121215"></script>
+<script src="calc.js?v=202612121215"></script>
+<script src="supabase.js?v=202612121215"></script>
+<script src="supa-db.js?v=202612121215"></script>
+<script src="app.js?v=202612121215"></script>
+<script src="vincite-ui.js?v=202612121215"></script>
 </body>
 </html>
